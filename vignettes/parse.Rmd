@@ -1,0 +1,39 @@
+---
+title: "Example for parsing DIO inscriptions"
+output: html_document
+vignette: >
+  %\VignetteIndexEntry{REFI}
+  %\VignetteEncoding{UTF-8}
+  %\VignetteEngine{knitr::rmarkdown}
+editor_options: 
+  chunk_output_type: console
+---
+
+```{r setup, include=F}
+
+library(tidyverse)
+library(databoard)
+knitr::opts_chunk$set(eval=FALSE, include=TRUE)
+```
+
+# Login to the Databoard
+
+```{r}
+da_login()
+```
+
+```{r}
+
+df <- tribble(
+  ~case, ~transcription,
+  1,     "<sco><sec><par><lno>An[n]o domini</lno></par></sec></sco>"
+)
+
+
+df <- da_submit(df, transcription, "parse", list(model="dio"), wait=10)
+df <- da_fetch(df, poll = TRUE)
+
+
+
+```
+
