@@ -82,7 +82,7 @@ Please, when working on a shared computer, always remember to close the applicat
 ```{r}
 
 # Log into the Databoard service.
-da_login()
+da_login(server="http://localhost:8000")
 
 # Log out of the Databoard service
 da_logout()

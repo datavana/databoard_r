@@ -80,3 +80,4 @@ covered_length <- function(start, end) {
   }
   total + (cur_e - cur_s + 1L)
 }
+

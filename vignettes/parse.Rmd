@@ -1,5 +1,5 @@
 ---
-title: "Example for parsing DIO inscriptions"
+title: "Example for parsing inscriptions"
 output: html_document
 vignette: >
   %\VignetteIndexEntry{REFI}
@@ -24,14 +24,13 @@ da_login()
 
 ```{r}
 
+
 df <- tribble(
   ~case, ~transcription,
   1,     "<sco><sec><par><lno>An[n]o domini</lno></par></sec></sco>"
 )
 
-
-df <- da_submit(df, transcription, "parse", list(model="dio"), wait=10)
-df <- da_fetch(df, poll = TRUE)
+df <- task_parse(df, transcription, "dio")
 
 
 

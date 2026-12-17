@@ -365,7 +365,7 @@ da_extract <- function(data, resp, no) {
   }
 
   # Task messages
-  msg <- da_error(body)
+  msg <- da_errors_get(body)
   if (!is.null(msg)) {
     if (!(".task_msg" %in% colnames(data))) {
       data$.task_msg <- NA
@@ -374,59 +374,6 @@ da_extract <- function(data, resp, no) {
   }
 
   data
-}
-
-#' Collect the error message(s) of a response body
-#'
-#' Reads `body$msg`, the `db_status`/`llm_status` of each answer record and,
-#' for a batch result, the `msg` of crashed entries.
-#'
-#' @param body A parsed response body.
-#' @return A single string, or `NULL` if there is no error message.
-#' @keywords internal
-da_error <- function(body) {
-  msgs <- character()
-
-  if (!is.null(body$msg) && length(body$msg) == 1L && !is.na(body$msg)) {
-    msgs <- c(msgs, as.character(body$msg))
-  }
-
-  answers <- da_answers_get(body)
-  if (!is.null(answers)) {
-    for (answer in answers) {
-      if (!is.list(answer)) {
-        next
-      }
-      status <- answer$db_status
-
-      # Legacy fields
-      if (is.null(status)) {
-        status <- answer$llm_status
-      }
-      ok <- !is.null(status) && length(status) == 1L &&
-        !is.na(status) && is.character(status)
-      if (ok && nzchar(status)) {
-        msgs <- c(msgs, status)
-      }
-    }
-  }
-
-  # Crashed entries of a batch carry a `msg` instead of a `result`.
-  result <- body$result
-  if (!is.null(result) && da_is_entries(result)) {
-    for (entry in da_records_get(result)) {
-      if (is.list(entry) && !is.null(entry$msg) &&
-          length(entry$msg) == 1L && !is.na(entry$msg)) {
-        msgs <- c(msgs, as.character(entry$msg))
-      }
-    }
-  }
-
-  msgs <- unique(msgs)
-  if (length(msgs) == 0L) {
-    return(NULL)
-  }
-  paste(msgs, collapse = "; ")
 }
 
 #' Unnest the `.task_result` list-column into regular columns
@@ -714,7 +661,7 @@ check_succesful <- function(resp) {
 
     # Get message if available
     body <- parse_json(resp)
-    detail <- da_error(body)
+    detail <- da_errors_get(body)
     if (!is.null(detail)) {
       msg <- paste0(msg, " ", detail)
     }
@@ -770,6 +717,61 @@ cli_countdown <- function(seconds) {
 }
 
 
+#' Collect the error message(s) of a response body
+#'
+#' Reads `body$msg`, the `db_status`/`llm_status` of each answer record and,
+#' for a batch result, the `msg` of crashed entries.
+#'
+#' @param body A parsed response body.
+#' @return A single string, or `NULL` if there is no error message.
+#' @keywords internal
+da_errors_get <- function(body) {
+  msgs <- character()
+
+  # Plain message
+  if (!is.null(body$msg) && length(body$msg) == 1L && !is.na(body$msg)) {
+    msgs <- c(msgs, as.character(body$msg))
+  }
+
+  # Messages in answers
+  answers <- da_answers_get(body)
+  if (!is.null(answers)) {
+    for (answer in answers) {
+      if (!is.list(answer)) {
+        next
+      }
+      status <- answer$db_status
+
+      # Legacy fields
+      if (is.null(status)) {
+        status <- answer$llm_status
+      }
+      ok <- !is.null(status) && length(status) == 1L && !is.na(status) && is.character(status)
+      if (ok && nzchar(status)) {
+        msgs <- c(msgs, status)
+      }
+    }
+  }
+
+  # Crashed entries of a batch carry a `msg` instead of a `result`.
+  result <- body$result
+  if (!is.null(result) && da_is_entries(result)) {
+    for (entry in da_records_get(result)) {
+      if (is.list(entry) && !is.null(entry$msg) &&
+          length(entry$msg) == 1L && !is.na(entry$msg)) {
+        msgs <- c(msgs, as.character(entry$msg))
+      }
+    }
+  }
+
+  msgs <- unique(msgs)
+  if (length(msgs) == 0L) {
+    return(NULL)
+  }
+  paste(msgs, collapse = "; ")
+}
+
+
 #' Normalize a jsonlite result into a list of record lists
 #'
 #' jsonlite turns arrays of objects into data frames. A data frame is unrolled
@@ -794,25 +796,6 @@ da_records_get <- function(x) {
     return(list(x))
   }
   x
-}
-
-#' Test whether a result object is a batch of task entries
-#'
-#' A batch result is a data frame (or list) of entries, each of which carries a
-#' `state` field. A single-task result carries an `answers` field instead.
-#'
-#' @param x A jsonlite value.
-#' @return Logical.
-#' @keywords internal
-#' @noRd
-da_is_entries <- function(x) {
-  if (is.data.frame(x)) {
-    return("state" %in% names(x))
-  }
-  if (is.list(x) && length(x) > 0) {
-    return(all(vapply(x, function(e) is.list(e) && !is.null(e$state), logical(1))))
-  }
-  FALSE
 }
 
 #' Extract the per-input answer records from a response body
@@ -858,7 +841,7 @@ da_answers_get <- function(body) {
 #' produces for arrays of objects). `NULL` values are turned into `NA` so the
 #' corresponding column is kept.
 #'
-#' @param answers A list of answer records, as returned by [da_answers_get()].
+#' @param answers A list of answer records, as returned by `da_answers_get()`.
 #' @return A tibble with one row per answer.
 #' @keywords internal
 #' @noRd
@@ -877,3 +860,21 @@ da_answers_bind <- function(answers) {
 }
 
 
+#' Test whether a result object is a batch of task entries
+#'
+#' A batch result is a data frame (or list) of entries, each of which carries a
+#' `state` field. A single-task result carries an `answers` field instead.
+#'
+#' @param x A jsonlite value.
+#' @return Logical.
+#' @keywords internal
+#' @noRd
+da_is_entries <- function(x) {
+  if (is.data.frame(x)) {
+    return("state" %in% names(x))
+  }
+  if (is.list(x) && length(x) > 0) {
+    return(all(vapply(x, function(e) is.list(e) && !is.null(e$state), logical(1))))
+  }
+  FALSE
+}

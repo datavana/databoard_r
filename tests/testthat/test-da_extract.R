@@ -86,19 +86,19 @@ test_that("da_is_entries distinguishes entries from single answers", {
   expect_false(databoard:::da_is_entries(single_body$result))
 })
 
-test_that("da_error surfaces the db_status of a failed parse", {
+test_that("da_errors_get surfaces the db_status of a failed parse", {
   expect_equal(
-    databoard:::da_error(batch_body),
+    databoard:::da_errors_get(batch_body),
     "No module named 'DHParser'"
   )
 })
 
-test_that("da_error surfaces a crashed entry's msg", {
-  expect_equal(databoard:::da_error(crash_body), "worker exploded")
+test_that("da_errors_get surfaces a crashed entry's msg", {
+  expect_equal(databoard:::da_errors_get(crash_body), "worker exploded")
 })
 
-test_that("da_error returns NULL when there is no error", {
-  expect_null(databoard:::da_error(single_body))
+test_that("da_errors_get returns NULL when there is no error", {
+  expect_null(databoard:::da_errors_get(single_body))
 })
 
 test_that("answers build into a tibble with NULLs turned into NA", {

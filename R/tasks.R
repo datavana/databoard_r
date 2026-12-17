@@ -436,3 +436,63 @@ llm_annotate <- function(data, col, rules, options = list(), wait = 0, poll = FA
   return(data)
 }
 
+#' Parse text
+#'
+#' Sends text to a parser and returns the result.
+#' An example is parsing inscriptions written in Leiden Conventions into structured data.
+#'
+#' @param data A data frame containing the texts to be processed, or a data
+#'   frame previously returned by `task_parse()` whose pending results should
+#'   be fetched.
+#' @param col A column in `data` holding the input text. Tidy-evaluation is
+#'   supported (pass the bare column name).
+#' @param model The parser to use, e.g. "dio" for inscriptions from the
+#' Deutsche Inschriften Online corpus.
+#' @param options A named list of additional options passed to the Databoard
+#'   server. See the Databoard server documentation for available options.
+#' @param wait Integer. Seconds to wait server-side per case for the task to
+#'   complete before returning.
+#'   * `0` (default): submit all tasks and return immediately with state
+#'     `PENDING`. Fetch results later by calling `llm_prompt(data)` again.
+#'   * `> 0`: wait up to that many seconds per case for the result.
+#' @param poll Logical. If `FALSE` (default), make a single pass over pending
+#'   tasks. If `TRUE`, repeat until no task is pending.
+#'
+#' @return The input data frame with the columns `.task_id` and `.task_state`
+#'   added. When results are available, the raw answer for each case is
+#'   returned in the `db_result` column as a character string.
+#'
+#' @seealso [da_submit()], [da_fetch()],
+#'   [da_finished()]
+#'
+#' @examples
+#' \dontrun{
+#' da_login()
+#'
+#' df <- tribble(
+#'  ~case, ~transcription,
+#'  1,     "<sco><sec><par><lno>An[n]o domini</lno></par></sec></sco>"
+#' )
+#'
+#' df <- task_parse(df, transcription, "dio", wait=10, poll=TRUE)
+#'
+#' }
+#'
+#' @export
+task_parse <- function(data, col, model = NULL, options = list(), wait = 3, poll = TRUE) {
+
+  if (".task_id" %in% colnames(data)) {
+    return (da_fetch(data, poll = poll))
+  }
+
+  if (!missing(model)) {
+    options$model <- model
+  }
+
+  data <- da_submit(data, {{ col }}, "parse", options, wait)
+  if (poll) {
+    data <- da_fetch(data, poll = TRUE)
+  }
+
+  return(data)
+}
