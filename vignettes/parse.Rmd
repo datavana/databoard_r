@@ -24,10 +24,12 @@ da_login()
 
 ```{r}
 
-
+# The input can come in two shapes:
+# with or without DIO container markup
 df <- tribble(
   ~case, ~transcription,
-  1,     "<sco><sec><par><lno>An[n]o domini</lno></par></sec></sco>"
+  1,     "<sco><sec><par><lno>An[n]o domini</lno></par></sec></sco>",
+  2,     "An[n]o domini"
 )
 
 df <- task_parse(df, transcription, "dio")
